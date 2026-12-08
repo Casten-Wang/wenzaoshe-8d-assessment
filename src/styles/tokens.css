@@ -1,0 +1,73 @@
+:root {
+  /* Balanced Warm Studio + Tactile Soft-3D Palette (70% Modern / 30% Warm Playful) */
+  --paper: #F5F8FE;
+  --surface: #FFFFFF;
+  --surface-muted: #F7FAFF;
+  --surface-tint: #EDF4FF;
+  --ink: #0F172A;
+  --ink-secondary: #334155;
+  --ink-muted: #64748B;
+  --ink-subtle: #94A3B8;
+  --border-subtle: rgba(255, 255, 255, 0.92);
+  --border-line: #E2E8F0;
+  --border-strong: #CBD5E1;
+
+  /* Core Brand Accents */
+  --cobalt: #2563EB;
+  --cobalt-deep: #1D4ED8;
+  --cobalt-soft: #EFF6FF;
+  --amber: #D97706;
+  --amber-soft: #FEF3C7;
+  --emerald: #059669;
+  --emerald-soft: #ECFDF5;
+  --tangerine: #F97316;
+  --tangerine-soft: #FFF4EB;
+
+  /* 8 Dimension Accents */
+  --dim-critical: #2563EB;
+  --dim-creativity: #F97316;
+  --dim-communication: #0EA5E9;
+  --dim-leadership: #F59E0B;
+  --dim-tech: #7C3AED;
+  --dim-empathy: #EC4899;
+  --dim-learning: #10B981;
+  --dim-vision: #0D9488;
+
+  /* Typography */
+  --font-sans: 'Noto Sans SC', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  --font-display: 'Noto Sans SC', 'Plus Jakarta Sans', 'PingFang SC', sans-serif;
+  --font-num: 'Fredoka', 'Plus Jakarta Sans', 'Noto Sans SC', sans-serif;
+
+  /* Moderate Soft-Sculpted Radii & Cushion Depth Shadows */
+  --radius-sm: 12px;
+  --radius-md: 18px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+
+  --shadow-cushion:
+    0 14px 32px -12px rgba(37, 99, 235, 0.14),
+    0 4px 10px -4px rgba(15, 23, 42, 0.05),
+    inset 0 2px 4px rgba(255, 255, 255, 0.95),
+    inset 0 -3px 7px rgba(186, 208, 240, 0.22);
+
+  --shadow-elevated:
+    0 20px 44px -14px rgba(37, 99, 235, 0.18),
+    0 6px 14px -4px rgba(15, 23, 42, 0.06),
+    inset 0 3px 6px rgba(255, 255, 255, 0.96),
+    inset 0 -4px 9px rgba(176, 202, 238, 0.26);
+
+  --shadow-btn-cobalt:
+    0 10px 22px -8px rgba(37, 99, 235, 0.48),
+    inset 0 2px 4px rgba(255, 255, 255, 0.4),
+    inset 0 -3px 6px rgba(15, 42, 128, 0.28);
+
+  --shadow-btn-amber:
+    0 10px 20px -8px rgba(245, 158, 11, 0.36),
+    inset 0 2px 4px rgba(255, 255, 255, 0.85),
+    inset 0 -3px 5px rgba(217, 119, 6, 0.22);
+
+  --shadow-btn-tangerine:
+    0 10px 20px -8px rgba(249, 115, 22, 0.42),
+    inset 0 2px 4px rgba(255, 255, 255, 0.42),
+    inset 0 -3px 6px rgba(180, 56, 12, 0.26);
+}
