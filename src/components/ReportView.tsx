@@ -4,6 +4,7 @@ import {
   BookOpen,
   ChevronDown,
   ChevronUp,
+  Copy,
   Download,
   LogOut,
   PlusCircle,
@@ -24,7 +25,7 @@ import { RUBRIC_MAP } from '../data/rubrics';
 import { ACADEMIC_NOTES, ASK_8D_PILLARS } from '../data/standards';
 import { AssessmentRecord, DimensionId } from '../types/assessment';
 import { exportReportPoster } from '../utils/exportPoster';
-import { formatRecordDate, getTierColor } from '../utils/scoring';
+import { formatRecordDate, getCourseLogsNewestFirst, getTierColor } from '../utils/scoring';
 import { DimensionEmblem } from './DimensionEmblem';
 import { RadarChart } from './RadarChart';
 
@@ -35,6 +36,7 @@ interface ReportViewProps {
   onBackToMentorConsole: () => void;
   onSwitchStudent: () => void;
   onExitArchive: () => void;
+  isExiting: boolean;
   onNotify: (msg: string) => void;
 }
 
@@ -47,6 +49,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   onBackToMentorConsole,
   onSwitchStudent,
   onExitArchive,
+  isExiting,
   onNotify,
 }) => {
   const [overlayMode, setOverlayMode] = useState<OverlayMode>('baseline');
@@ -54,6 +57,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
   const [showQuantInfo, setShowQuantInfo] = useState(false);
 
   const archetype = ARCHETYPES[record.archetypeId] || ARCHETYPES.creativity;
+  const canEdit = isMentorMode && !record.isSample;
   const ageInfo = AGE_GROUP_LABELS[record.profile.ageGroup];
   const campInfo = CAMP_THEME_LABELS[record.profile.campTheme];
   const totalGain = record.overallScore - record.baselineOverall;
@@ -73,8 +77,17 @@ export const ReportView: React.FC<ReportViewProps> = ({
         : null;
 
   const handleExportPng = () => {
-    exportReportPoster(record);
-    onNotify('Ask-8D 八维素养报告长图已开始下载');
+    const started = exportReportPoster(record);
+    onNotify(started ? 'Ask-8D 八维素养报告长图已开始下载' : '长图导出失败，请重试或使用打印 / 保存 PDF');
+  };
+
+  const handleCopyArchiveCode = async () => {
+    try {
+      await navigator.clipboard.writeText(record.archiveCode);
+      onNotify('已复制档案号');
+    } catch {
+      onNotify('请选中档案号并手动复制');
+    }
   };
 
   return (
@@ -88,9 +101,31 @@ export const ReportView: React.FC<ReportViewProps> = ({
           <div>
             <div className="report-student-meta">
               <span className="meta-pill">{record.profile.studentName}</span>
-              <span className="meta-pill" style={{ background: '#F1F5F9', borderColor: '#E2E8F0' }}>
-                档案号：{record.archiveCode}
-              </span>
+              {!record.isSample && (
+                <span
+                  className="meta-pill no-print"
+                  style={{
+                    background: '#F1F5F9',
+                    borderColor: '#E2E8F0',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    minWidth: 0,
+                  }}
+                >
+                  <span style={{ overflowWrap: 'anywhere' }}>档案号：{record.archiveCode}</span>
+                  <button
+                    type="button"
+                    className="btn btn-sm report-copy-btn"
+                    aria-label="复制档案号"
+                    title="复制档案号"
+                    style={{ padding: 4, flexShrink: 0 }}
+                    onClick={handleCopyArchiveCode}
+                  >
+                    <Copy size={14} />
+                  </button>
+                </span>
+              )}
               <span>{ageInfo.title} · {ageInfo.badge}</span>
               <span>·</span>
               <span>{campInfo.title}</span>
@@ -107,6 +142,9 @@ export const ReportView: React.FC<ReportViewProps> = ({
             <p style={{ margin: '4px 0 0', color: 'var(--ink-secondary)', fontSize: '0.95rem' }}>
               {archetype.subtitle}
             </p>
+            {!record.isSample && (
+              <p className="form-hint no-print">请妥善保管档案号，凭该号码即可打开报告。</p>
+            )}
           </div>
         </div>
 
@@ -145,29 +183,29 @@ export const ReportView: React.FC<ReportViewProps> = ({
             打印 / 保存 PDF
           </button>
 
+          {canEdit && (
+            <button type="button" className="btn btn-accent" onClick={onBoostClass}>
+              <PlusCircle size={16} />
+              录入课后导师评估
+            </button>
+          )}
           {isMentorMode && (
-            <>
-              <button type="button" className="btn btn-accent" onClick={onBoostClass}>
-                <PlusCircle size={16} />
-                录入课后导师评估
-              </button>
-              <button type="button" className="btn btn-studio" onClick={onBackToMentorConsole}>
-                返回导师工作台
-              </button>
-            </>
+            <button type="button" className="btn btn-studio" onClick={onBackToMentorConsole}>
+              返回导师工作台
+            </button>
           )}
         </div>
 
         <div className="report-actions-group">
           {!isMentorMode && (
-            <button type="button" className="btn" onClick={onSwitchStudent}>
+            <button type="button" className="btn" onClick={onSwitchStudent} disabled={isExiting}>
               <RotateCcw size={15} />
               查询其他档案
             </button>
           )}
-          <button type="button" className="btn" onClick={onExitArchive}>
+          <button type="button" className="btn" onClick={onExitArchive} disabled={isExiting}>
             <LogOut size={15} />
-            返回首页
+            {isExiting ? '正在退出…' : '返回首页'}
           </button>
         </div>
       </div>
@@ -175,6 +213,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
       <section className="report-centerpiece">
         <div className="studio-card">
           <div
+            className="report-chart-header"
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -429,9 +468,9 @@ export const ReportView: React.FC<ReportViewProps> = ({
               已完成初始能力建档（综合指数 {record.baselineOverall} 分）
             </p>
             <p style={{ margin: 0, fontSize: '0.9rem', color: 'var(--ink-muted)' }}>
-              请妥善保存档案号 <strong>{record.archiveCode}</strong>，参与线下科创工坊后，导师点评与进阶记录将实时同步至本档案。
+              课后导师评估提交后，可在此档案中查看点评与进阶记录。
             </p>
-            {isMentorMode && (
+            {canEdit && (
               <button
                 type="button"
                 className="btn btn-accent"
@@ -445,7 +484,7 @@ export const ReportView: React.FC<ReportViewProps> = ({
           </div>
         ) : (
           <div className="timeline-stack">
-            {[...record.courseLogs].reverse().map((log, idx) => {
+            {getCourseLogsNewestFirst(record.courseLogs).map((log, idx) => {
               const lessonNo = record.courseLogs.length - idx;
               const gainedEntries = DIMENSIONS.filter(
                 (dim) => (log.gainedByDimension[dim.id] ?? 0) > 0

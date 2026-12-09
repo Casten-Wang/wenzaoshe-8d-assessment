@@ -7,7 +7,12 @@ dist/
 # Environment & local files
 .env
 .env.*
+!.env.example
 *.local
+.local-data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
 
 # macOS & editor files
 .DS_Store

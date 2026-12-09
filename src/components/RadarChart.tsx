@@ -52,10 +52,11 @@ export const RadarChart: React.FC<RadarChartProps> = ({
 
   return (
     <svg
+      className="radar-chart"
       viewBox={`0 0 ${size} ${size}`}
       width="100%"
-      style={{ maxWidth: `${size}px`, height: 'auto', display: 'block', overflow: 'visible' }}
-      role="img"
+      style={{ maxWidth: `${size}px` }}
+      role={onSelectDimension ? 'group' : 'img'}
       aria-label="少儿科创八维综合素养雷达图"
     >
       <defs>
@@ -105,6 +106,7 @@ export const RadarChart: React.FC<RadarChartProps> = ({
         return (
           <text
             key={val}
+            className="radar-scale-label"
             x={pt.x + 6}
             y={pt.y + 4}
             fontSize="10"
@@ -135,29 +137,49 @@ export const RadarChart: React.FC<RadarChartProps> = ({
         stroke="#1E6BFF"
         strokeWidth="2.8"
         strokeLinejoin="round"
-        style={{ transition: 'all 0.25s ease' }}
       />
 
       {/* Vertices & Interactive Axis Labels */}
       {DIMENSIONS.map((dim, i) => {
         const score = scores[dim.id] ?? 0;
         const pt = getPoint(i, score);
-        const labelPt = getPoint(i, 100, 1.24);
+        const isSideAxis = i === count / 4 || i === (count * 3) / 4;
+        const isVerticalAxis = i === 0 || i === count / 2;
+        const labelPt = getPoint(i, 100, isSideAxis ? 1.1 : isVerticalAxis ? 1.24 : 1.11);
         const isActive = activeDimension === dim.id;
-        const interactive = typeof onSelectDimension === 'function';
-
-        const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
-        const cos = Math.cos(angle);
-        const textAnchor = Math.abs(cos) < 0.2 ? 'middle' : cos > 0 ? 'start' : 'end';
+        const textAnchor = isSideAxis || isVerticalAxis ? 'middle' : labelPt.x > cx ? 'start' : 'end';
+        const labelHitWidth = 88;
+        const labelHitX = textAnchor === 'middle' ? labelPt.x - labelHitWidth / 2 :
+          textAnchor === 'start' ? labelPt.x - 4 : labelPt.x - labelHitWidth + 4;
 
         return (
           <g
             key={dim.id}
-            style={{ cursor: interactive ? 'pointer' : 'default' }}
+            className={onSelectDimension ? 'radar-dimension-control' : undefined}
+            role={onSelectDimension ? 'button' : undefined}
+            tabIndex={onSelectDimension ? 0 : undefined}
+            aria-label={onSelectDimension ? `${dim.name}，${score}分` : undefined}
+            aria-pressed={onSelectDimension ? isActive : undefined}
             onClick={() => onSelectDimension?.(dim.id)}
             onMouseEnter={() => onSelectDimension?.(dim.id)}
+            onKeyDown={(event) => {
+              if (onSelectDimension && (event.key === 'Enter' || event.key === ' ')) {
+                event.preventDefault();
+                onSelectDimension(dim.id);
+              }
+            }}
           >
-            {/* Outer hit area */}
+            {onSelectDimension && (
+              <rect
+                x={Math.max(0, Math.min(labelHitX, size - labelHitWidth))}
+                y={labelPt.y - 36}
+                width={labelHitWidth}
+                height={66}
+                rx={8}
+                fill="transparent"
+                className="radar-label-target"
+              />
+            )}
             <circle cx={pt.x} cy={pt.y} r={14} fill="transparent" />
             <circle
               cx={pt.x}
@@ -170,8 +192,9 @@ export const RadarChart: React.FC<RadarChartProps> = ({
             />
 
             <text
+              className="radar-axis-label"
               x={labelPt.x}
-              y={labelPt.y - 3}
+              y={labelPt.y - 5}
               textAnchor={textAnchor}
               fontSize="12.5"
               fontWeight={isActive ? '800' : '700'}
@@ -181,8 +204,9 @@ export const RadarChart: React.FC<RadarChartProps> = ({
               {dim.name}
             </text>
             <text
+              className="radar-axis-label"
               x={labelPt.x}
-              y={labelPt.y + 13}
+              y={labelPt.y + 17}
               textAnchor={textAnchor}
               fontSize="12"
               fontWeight="700"

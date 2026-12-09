@@ -5,17 +5,19 @@ import { AgeGroup, AssessmentProfile, CampTheme } from '../types/assessment';
 
 interface ProfileSetupViewProps {
   onBack: () => void;
+  initialProfile: AssessmentProfile | null;
   onConfirmQuiz: (profile: AssessmentProfile) => void;
 }
 
 export const ProfileSetupView: React.FC<ProfileSetupViewProps> = ({
   onBack,
+  initialProfile,
   onConfirmQuiz,
 }) => {
-  const [studentName, setStudentName] = useState('');
-  const [phoneLast4, setPhoneLast4] = useState('');
-  const [ageGroup, setAgeGroup] = useState<AgeGroup>('8-10');
-  const [campTheme, setCampTheme] = useState<CampTheme>('3d-print');
+  const [studentName, setStudentName] = useState(initialProfile?.studentName ?? '');
+  const [phoneLast4, setPhoneLast4] = useState(initialProfile?.phoneLast4 ?? '');
+  const [ageGroup, setAgeGroup] = useState<AgeGroup>(initialProfile?.ageGroup ?? '8-10');
+  const [campTheme, setCampTheme] = useState<CampTheme>(initialProfile?.campTheme ?? '3d-print');
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -25,7 +27,7 @@ export const ProfileSetupView: React.FC<ProfileSetupViewProps> = ({
       return;
     }
     if (!/^\d{4}$/.test(phoneLast4.trim())) {
-      setErrorMsg('请填写家长手机号后 4 位数字，用于后续安全查询个人档案。');
+      setErrorMsg('请填写家长手机号后 4 位数字。');
       return;
     }
     setErrorMsg('');
@@ -46,14 +48,14 @@ export const ProfileSetupView: React.FC<ProfileSetupViewProps> = ({
               建立个人科创成长档案
             </h2>
             <p style={{ margin: 0, color: 'var(--ink-muted)', fontSize: '0.94rem' }}>
-              无需繁琐注册。填写姓名与家长手机后 4 位，即可生成仅本人可查的专属评估档案。
+              无需注册账号。填写姓名与家长手机号后 4 位，即可开始测评并建立个人档案。
             </p>
           </div>
 
           <div className="rule-callout">
             <ShieldCheck size={19} color="#1D4ED8" style={{ flexShrink: 0, marginTop: 2 }} />
             <div>
-              每位学员拥有独立的档案编号（WZS-2026-XXXX）与专属校验口令，他人无法看到你的测评结果与课堂评语。
+              测评完成后会生成专属档案号。请妥善保管档案号，后续可凭它查询测评结果与课堂评语。
             </div>
           </div>
 
@@ -67,7 +69,7 @@ export const ProfileSetupView: React.FC<ProfileSetupViewProps> = ({
                 type="text"
                 className="text-input"
                 placeholder="例如：林小宇"
-                maxLength={20}
+                maxLength={80}
                 value={studentName}
                 onChange={(e) => {
                   setStudentName(e.target.value);
@@ -93,7 +95,7 @@ export const ProfileSetupView: React.FC<ProfileSetupViewProps> = ({
                   if (errorMsg) setErrorMsg('');
                 }}
               />
-              <p className="form-hint">用于区分同名学员，后续凭此查档</p>
+              <p className="form-hint">供导师在工作台检索学员档案</p>
             </div>
           </div>
 

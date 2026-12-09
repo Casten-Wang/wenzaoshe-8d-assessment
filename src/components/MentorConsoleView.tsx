@@ -14,22 +14,32 @@ import { formatRecordDate } from '../utils/scoring';
 
 interface MentorConsoleViewProps {
   records: AssessmentRecord[];
-  sampleRecord: AssessmentRecord;
+  onOpenSample: () => void;
   onOpenReport: (record: AssessmentRecord) => void;
   onBoostRecord: (record: AssessmentRecord) => void;
   onCreateNewStudent: () => void;
   onDeleteRecord: (id: string) => void;
   onLockExit: () => void;
+  onRetry: () => void;
+  isLoading: boolean;
+  loadError: string;
+  actionError: string;
+  isPending: boolean;
 }
 
 export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
   records,
-  sampleRecord,
+  onOpenSample,
   onOpenReport,
   onBoostRecord,
   onCreateNewStudent,
   onDeleteRecord,
   onLockExit,
+  onRetry,
+  isLoading,
+  loadError,
+  actionError,
+  isPending,
 }) => {
   const [query, setQuery] = useState('');
 
@@ -47,6 +57,7 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
   return (
     <div className="container">
       <div
+        className="mentor-page-header"
         style={{
           display: 'flex',
           alignItems: 'center',
@@ -57,7 +68,7 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
         }}
       >
         <div>
-          <h2 style={{ margin: '0 0 4px', fontSize: '1.5rem', fontWeight: 800 }}>
+          <h2 style={{ margin: '0 0 4px', fontWeight: 800 }}>
             问造社导师工作台（班级档案与课后评估）
           </h2>
           <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--ink-muted)' }}>
@@ -65,12 +76,12 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
           </p>
         </div>
 
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="btn btn-primary" onClick={onCreateNewStudent}>
+        <div className="mentor-page-actions">
+          <button type="button" className="btn btn-primary" onClick={onCreateNewStudent} disabled={isPending}>
             <UserPlus size={16} />
             为新学员建档测评
           </button>
-          <button type="button" className="btn" onClick={onLockExit}>
+          <button type="button" className="btn" onClick={onLockExit} disabled={isPending}>
             <Lock size={15} />
             锁定退出工作台
           </button>
@@ -80,7 +91,7 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
       {/* Search Bar */}
       <div className="studio-card" style={{ padding: '16px 20px', marginBottom: 20 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ position: 'relative', flex: '1 1 280px' }}>
+          <div className="roster-search" style={{ position: 'relative', flex: '1 1 280px' }}>
             <Search
               size={16}
               color="#64748B"
@@ -89,18 +100,19 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
             <input
               type="text"
               aria-label="搜索学员姓名或档案号"
-              className="text-input"
+              className="text-input no-print"
               style={{ paddingLeft: 38 }}
-              placeholder="搜索学员姓名、档案号（WZS-2026-XXXX）或手机后 4 位"
+              placeholder="搜索学员姓名、档案号或手机后 4 位"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <span className="badge-pill">本地共 {records.length} 位学员档案</span>
+          <span className="badge-pill">共 {records.length} 份学员档案</span>
           <button
             type="button"
             className="btn btn-sm btn-studio"
-            onClick={() => onOpenReport(sampleRecord)}
+            onClick={onOpenSample}
+            disabled={isPending}
           >
             <FileText size={14} />
             查看官方样例（林小宇）
@@ -108,24 +120,27 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
         </div>
       </div>
 
-      {filteredRecords.length === 0 ? (
+      {isLoading && <p role="status">正在加载档案列表…</p>}
+      {loadError && (
+        <div role="alert" style={{ marginBottom: 16, color: '#DC2626' }}>
+          {loadError}{' '}
+          <button type="button" className="btn btn-sm" onClick={onRetry} disabled={isPending}>重新加载</button>
+        </div>
+      )}
+      {actionError && <p role="alert" style={{ color: '#DC2626' }}>{actionError}</p>}
+
+      {filteredRecords.length === 0 ? (!isLoading && !loadError && (
         <div className="studio-card" style={{ textAlign: 'center', padding: '36px 20px' }}>
           <p style={{ margin: '0 0 8px', fontWeight: 700, fontSize: '1.02rem' }}>
             {records.length === 0 ? '暂无已保存的学员档案' : '没有匹配的学员记录'}
           </p>
           <p style={{ margin: '0 0 16px', fontSize: '0.9rem', color: 'var(--ink-muted)' }}>
             {records.length === 0
-              ? '可先为学员完成初次情景评估建档，或打开官方样例体验多导师课后评估流程。'
+              ? '为学员完成初次测评后，可在这里查看档案并录入课后评估。'
               : '请尝试更换姓名、档案号或清空搜索关键词。'}
           </p>
-          {records.length === 0 && (
-            <button type="button" className="btn btn-accent" onClick={() => onBoostRecord(sampleRecord)}>
-              <PlusCircle size={16} />
-              基于样例「林小宇」体验课后评估
-            </button>
-          )}
         </div>
-      ) : (
+      )) : (
         <div className="roster-list">
           {filteredRecords.map((rec) => {
             const archetype = ARCHETYPES[rec.archetypeId] || ARCHETYPES.creativity;
@@ -135,7 +150,7 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
                 <div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                     <strong style={{ fontSize: '1.06rem' }}>{rec.profile.studentName}</strong>
-                    <span className="meta-pill" style={{ fontSize: '0.78rem' }}>
+                    <span className="meta-pill no-print" style={{ fontSize: '0.78rem', overflowWrap: 'anywhere' }}>
                       {rec.archiveCode}
                     </span>
                     <span
@@ -159,11 +174,12 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
                   </div>
                 </div>
 
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                <div className="roster-actions">
                   <button
                     type="button"
                     className="btn btn-sm"
                     onClick={() => onOpenReport(rec)}
+                    disabled={isPending}
                   >
                     查看报告
                   </button>
@@ -172,6 +188,7 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
                     className="btn btn-sm btn-accent"
                     style={{ padding: '7px 14px', fontSize: '0.85rem' }}
                     onClick={() => onBoostRecord(rec)}
+                    disabled={isPending}
                   >
                     <PlusCircle size={14} />
                     录入课后评估
@@ -181,6 +198,7 @@ export const MentorConsoleView: React.FC<MentorConsoleViewProps> = ({
                     className="btn btn-sm"
                     aria-label={`删除 ${rec.profile.studentName} 的档案`}
                     onClick={() => onDeleteRecord(rec.id)}
+                    disabled={isPending}
                     style={{ color: 'var(--ink-muted)' }}
                   >
                     <Trash2 size={14} />

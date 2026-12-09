@@ -15,6 +15,7 @@ import {
   computeTeacherGain,
   emptyDimensionScores,
 } from '../utils/scoring';
+import type { CourseSessionInput } from '../utils/api';
 import { DimensionEmblem } from './DimensionEmblem';
 import { RadarChart } from './RadarChart';
 
@@ -23,12 +24,10 @@ interface ClassBoostViewProps {
   savedRecords: AssessmentRecord[];
   onSwitchStudent: (record: AssessmentRecord) => void;
   onBack: () => void;
-  onSubmitSession: (sessionInput: {
-    date: string;
-    courseTitle: string;
-    campTheme: CampTheme;
-    evaluations: TeacherEvaluation[];
-  }) => void;
+  onSubmitSession: (sessionInput: CourseSessionInput) => void;
+  isVisible: boolean;
+  isPending: boolean;
+  submitError: string;
 }
 
 const COURSE_PRESETS: { title: string; campTheme: CampTheme }[] = [
@@ -59,11 +58,22 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
   onSwitchStudent,
   onBack,
   onSubmitSession,
+  isVisible,
+  isPending,
+  submitError,
 }) => {
-  const todayStr = new Date().toISOString().slice(0, 10);
-  const [courseTitle, setCourseTitle] = useState(COURSE_PRESETS[0].title);
-  const [campTheme, setCampTheme] = useState<CampTheme>(record.profile.campTheme || '3d-print');
-  const [courseDate, setCourseDate] = useState(todayStr);
+  const [courseTitle, setCourseTitle] = useState(() => (
+    COURSE_PRESETS.find((preset) => preset.campTheme === record.profile.campTheme)?.title ??
+    CAMP_THEME_LABELS[record.profile.campTheme].title
+  ));
+  const [campTheme, setCampTheme] = useState<CampTheme>(record.profile.campTheme);
+  const [courseDate, setCourseDate] = useState(() => {
+    const today = new Date();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    return `${today.getFullYear()}-${month}-${day}`;
+  });
+  const [draftEdited, setDraftEdited] = useState(false);
 
   const [teachers, setTeachers] = useState<TeacherEvaluation[]>(() => [
     createTeacherDraft(0),
@@ -75,6 +85,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
   const currentTeacher = teachers[activeTeacherIdx] || teachers[0];
 
   const updateTeacher = (idx: number, updater: (t: TeacherEvaluation) => TeacherEvaluation) => {
+    setDraftEdited(true);
     setTeachers((prev) =>
       prev.map((item, i) => {
         if (i !== idx) return item;
@@ -105,6 +116,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
   };
 
   const handleAddTeacher = () => {
+    setDraftEdited(true);
     setTeachers((prev) => {
       const next = [...prev, createTeacherDraft(prev.length)];
       setActiveTeacherIdx(next.length - 1);
@@ -114,6 +126,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
 
   const handleRemoveTeacher = (idx: number) => {
     if (teachers.length <= 1) return;
+    setDraftEdited(true);
     setTeachers((prev) => prev.filter((_, i) => i !== idx));
     setActiveTeacherIdx((prev) => Math.max(0, prev >= idx ? prev - 1 : prev));
   };
@@ -139,10 +152,30 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
   }, [projectedScores]);
 
   const totalSessionBoost = projectedOverall - record.overallScore;
+  const switchableRecords = savedRecords.some((item) => item.id === record.id)
+    ? savedRecords
+    : [record, ...savedRecords];
+
+  if (!isVisible) return null;
+
+  const submitControl = (
+    <>
+      <button
+        type="button"
+        className="btn btn-primary"
+        onClick={() => onSubmitSession({ date: courseDate, courseTitle, campTheme, evaluations: teachers })}
+      >
+        <Sparkles size={17} />
+        {isPending ? '正在保存课后评估…' : `提交并更新成长档案（${teachers.length}位导师）`}
+      </button>
+      {submitError && <p role="alert" style={{ color: '#DC2626', fontWeight: 600 }}>{submitError}</p>}
+    </>
+  );
 
   return (
     <div className="container">
       <div
+        className="mentor-page-header"
         style={{
           marginBottom: 20,
           display: 'flex',
@@ -153,9 +186,9 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
         }}
       >
         <div>
-          <h2 style={{ margin: '0 0 4px', fontSize: '1.5rem', fontWeight: 900 }}>
+          <h2 style={{ margin: '0 0 4px', fontWeight: 900 }}>
             课后多导师联合评估 · {record.profile.studentName}
-            <span className="meta-pill" style={{ marginLeft: 10, fontSize: '0.82rem', verticalAlign: 'middle' }}>
+            <span className="meta-pill no-print" style={{ marginLeft: 10, fontSize: '0.82rem', verticalAlign: 'middle', overflowWrap: 'anywhere' }}>
               {record.archiveCode}
             </span>
           </h2>
@@ -164,43 +197,38 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
           </p>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          {savedRecords.length > 1 && (
+        <div className="mentor-page-actions">
+          {switchableRecords.length > 1 && (
             <select
               aria-label="切换学生档案"
-              className="text-input"
-              style={{ width: 'auto', padding: '8px 14px', fontSize: '0.9rem' }}
+              className="text-input course-student-select no-print"
               value={record.id}
+              disabled={isPending}
               onChange={(e) => {
-                const found = savedRecords.find((r) => r.id === e.target.value);
-                if (found) onSwitchStudent(found);
+                const found = switchableRecords.find((r) => r.id === e.target.value);
+                if (found && (!draftEdited || window.confirm('切换学员将清除当前未保存的评估，确定切换？'))) {
+                  onSwitchStudent(found);
+                }
               }}
             >
-              {savedRecords.map((r) => (
+              {switchableRecords.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.profile.studentName}（{r.archiveCode} · {r.overallScore} 分）
                 </option>
               ))}
             </select>
           )}
-          <button type="button" className="btn btn-sm" onClick={onBack}>
+          <button type="button" className="btn btn-sm" onClick={onBack} disabled={isPending}>
             <ArrowLeft size={15} />
             返回报告
           </button>
         </div>
       </div>
 
-      {record.isSample && (
-        <div className="rule-callout" style={{ background: 'linear-gradient(180deg, #FFF7ED 0%, #FFEDD5 100%)' }}>
-          <span>
-            当前基于样例档案「林小宇」进行体验评估，提交后将自动生成独立的新档案记录。
-          </span>
-        </div>
-      )}
-
+      <fieldset disabled={isPending} onChange={() => setDraftEdited(true)} style={{ display: 'contents' }}>
       <div className="mentor-layout">
         <aside className="mentor-sticky">
-          <div className="studio-card-framed" style={{ padding: '22px' }}>
+          <div className="studio-card-framed mentor-preview">
             <div
               style={{
                 display: 'flex',
@@ -220,18 +248,20 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
               >
                 {record.overallScore} → {projectedOverall}
                 {totalSessionBoost > 0 && (
-                  <span style={{ color: 'var(--mint)', marginLeft: 5 }}>+{totalSessionBoost}</span>
+                  <span style={{ color: 'var(--emerald)', marginLeft: 5 }}>+{totalSessionBoost}</span>
                 )}
               </span>
             </div>
 
-            <RadarChart
-              scores={projectedScores}
-              compareScores={record.scores}
-              activeDimension={activeDim}
-              onSelectDimension={setActiveDim}
-              size={330}
-            />
+            <div className="radar-stage">
+              <RadarChart
+                scores={projectedScores}
+                compareScores={record.scores}
+                activeDimension={activeDim}
+                onSelectDimension={setActiveDim}
+                size={330}
+              />
+            </div>
 
             <div className="legend-row" style={{ justifyContent: 'center', marginTop: 4 }}>
               <span className="legend-item">
@@ -260,22 +290,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
               })}
             </div>
 
-            <button
-              type="button"
-              className="btn btn-primary"
-              style={{ width: '100%', marginTop: 18 }}
-              onClick={() =>
-                onSubmitSession({
-                  date: courseDate,
-                  courseTitle,
-                  campTheme,
-                  evaluations: teachers,
-                })
-              }
-            >
-              <Sparkles size={17} />
-              提交并更新成长档案（{teachers.length}位导师）
-            </button>
+            <div className="mentor-submit mentor-submit-preview">{submitControl}</div>
           </div>
         </aside>
 
@@ -292,6 +307,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                   type="button"
                   className={`btn btn-sm ${courseTitle === preset.title ? 'btn-studio' : ''}`}
                   onClick={() => {
+                    setDraftEdited(true);
                     setCourseTitle(preset.title);
                     setCampTheme(preset.campTheme);
                   }}
@@ -311,6 +327,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                   type="text"
                   className="text-input"
                   value={courseTitle}
+                  maxLength={160}
                   onChange={(e) => setCourseTitle(e.target.value)}
                 />
               </div>
@@ -319,7 +336,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                 <label htmlFor="course-date" className="form-label" style={{ fontSize: '0.86rem' }}>
                   上课日期与主题
                 </label>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div className="course-date-fields">
                   <input
                     id="course-date"
                     type="date"
@@ -369,7 +386,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                 const isActive = idx === activeTeacherIdx;
                 const checkedCount = t.checkedRubricIds.length;
                 return (
-                  <div key={t.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <div key={t.id} className="teacher-tab-group">
                     <button
                       type="button"
                       className={`teacher-tab-btn ${isActive ? 'is-active' : ''}`}
@@ -406,6 +423,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                   type="text"
                   className="text-input"
                   value={currentTeacher.teacherName}
+                  maxLength={80}
                   onChange={(e) =>
                     updateTeacher(activeTeacherIdx, (t) => ({ ...t, teacherName: e.target.value }))
                   }
@@ -446,6 +464,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                 className="textarea-input"
                 placeholder="记录一个孩子本节课的具体闪光瞬间，比如：独立检查出 3D 模型底面悬空并修改提示词……"
                 value={currentTeacher.comment}
+                maxLength={2000}
                 onChange={(e) =>
                   updateTeacher(activeTeacherIdx, (t) => ({ ...t, comment: e.target.value }))
                 }
@@ -516,7 +535,7 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
                               display: 'inline-flex',
                               alignItems: 'center',
                               justifyContent: 'center',
-                              background: checked ? 'var(--mint)' : '#FFFFFF',
+                              background: checked ? 'var(--emerald)' : '#FFFFFF',
                               border: checked ? 'none' : '1.5px solid #CBD5E1',
                               color: '#FFFFFF',
                               flexShrink: 0,
@@ -540,8 +559,10 @@ export const ClassBoostView: React.FC<ClassBoostViewProps> = ({
               </div>
             );
           })}
+          <div className="mentor-submit mentor-submit-flow">{submitControl}</div>
         </div>
       </div>
+      </fieldset>
     </div>
   );
 };

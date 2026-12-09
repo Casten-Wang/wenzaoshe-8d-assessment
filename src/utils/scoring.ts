@@ -128,6 +128,12 @@ export function aggregateSessionGains(
   return aggregated;
 }
 
+export function getCourseLogsNewestFirst(courseLogs: readonly CourseSessionLog[]): CourseSessionLog[] {
+  return [...courseLogs]
+    .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt))
+    .reverse();
+}
+
 export function applyCourseLogs(
   baselineScores: Record<DimensionId, number>,
   courseLogs: CourseSessionLog[]
@@ -236,7 +242,8 @@ export function buildAssessmentRecord(
 
 export function appendCourseSessionToRecord(
   record: AssessmentRecord,
-  sessionInput: Omit<CourseSessionLog, 'id' | 'createdAt' | 'gainedByDimension'>
+  sessionInput: Omit<CourseSessionLog, 'id' | 'createdAt' | 'gainedByDimension'>,
+  sessionId = `cls_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
 ): AssessmentRecord {
   const normalizedEvals: TeacherEvaluation[] = sessionInput.evaluations.map((ev) => ({
     ...ev,
@@ -246,7 +253,7 @@ export function appendCourseSessionToRecord(
 
   const gainedByDimension = aggregateSessionGains(normalizedEvals);
   const newLog: CourseSessionLog = {
-    id: `cls_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    id: sessionId,
     date: sessionInput.date,
     courseTitle: sessionInput.courseTitle.trim() || '问造社少儿科创工坊',
     campTheme: sessionInput.campTheme,

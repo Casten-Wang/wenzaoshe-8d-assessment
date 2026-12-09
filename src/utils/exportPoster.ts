@@ -1,7 +1,7 @@
 import { ARCHETYPES } from '../data/archetypes';
 import { AGE_GROUP_LABELS, CAMP_THEME_LABELS, DIMENSIONS } from '../data/dimensions';
 import { AssessmentRecord } from '../types/assessment';
-import { formatRecordDate, getTierColor } from './scoring';
+import { formatRecordDate, getCourseLogsNewestFirst, getTierColor } from './scoring';
 
 function drawRoundedRect(
   ctx: CanvasRenderingContext2D,
@@ -23,54 +23,119 @@ function drawRoundedRect(
 function wrapText(
   ctx: CanvasRenderingContext2D,
   text: string,
-  x: number,
-  y: number,
   maxWidth: number,
-  lineHeight: number,
-  maxLines = 4
-): number {
-  const chars = Array.from(text);
+  maxLines: number
+): string[] {
+  const lines: string[] = [];
   let line = '';
-  let currentY = y;
-  let linesDrawn = 0;
 
-  for (let i = 0; i < chars.length; i++) {
-    const testLine = line + chars[i];
-    if (ctx.measureText(testLine).width > maxWidth && line.length > 0) {
-      linesDrawn += 1;
-      if (linesDrawn >= maxLines) {
-        ctx.fillText(line.slice(0, -1) + '…', x, currentY);
-        return currentY + lineHeight;
-      }
-      ctx.fillText(line, x, currentY);
-      line = chars[i];
-      currentY += lineHeight;
-    } else {
-      line = testLine;
+  for (const char of text.replace(/\s+/g, ' ').trim()) {
+    const candidate = line + char;
+    if (!line || ctx.measureText(candidate).width <= maxWidth) {
+      line = candidate;
+      continue;
     }
+
+    if (lines.length === maxLines - 1) {
+      const chars = Array.from(line.trimEnd());
+      while (ctx.measureText(`${chars.join('')}…`).width > maxWidth && chars.length > 0) {
+        chars.pop();
+      }
+      lines.push(`${chars.join('')}…`);
+      return lines;
+    }
+
+    lines.push(line.trimEnd());
+    line = char.trimStart();
   }
-  if (line) {
-    ctx.fillText(line, x, currentY);
-    currentY += lineHeight;
-  }
-  return currentY;
+  if (line) lines.push(line);
+  return lines;
 }
 
-export function exportReportPoster(record: AssessmentRecord): void {
-  const width = 1080;
-  const height = 1860;
-  const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
+function drawLines(
+  ctx: CanvasRenderingContext2D,
+  lines: string[],
+  x: number,
+  firstBaseline: number,
+  lineHeight: number
+) {
+  lines.forEach((line, index) => ctx.fillText(line, x, firstBaseline + index * lineHeight));
+}
 
+export function exportReportPoster(record: AssessmentRecord): boolean {
+  try {
+    const canvas = document.createElement('canvas');
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return false;
+
+    drawReportPoster(canvas, ctx, record);
+    const dataUrl = canvas.toDataURL('image/png');
+    if (!dataUrl.startsWith('data:image/png;base64,')) return false;
+
+    const link = document.createElement('a');
+    link.download = `${record.profile.studentName}-八维素养报告.png`;
+    link.href = dataUrl;
+    link.hidden = true;
+    document.body.append(link);
+    try {
+      link.click();
+    } finally {
+      link.remove();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function drawReportPoster(
+  canvas: HTMLCanvasElement,
+  ctx: CanvasRenderingContext2D,
+  record: AssessmentRecord
+) {
+  const width = 1080;
+  const pad = 52;
+  const textWidth = width - pad * 2 - 64;
   const fontStack = '"Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif';
   const numFont = '"Fredoka", "Plus Jakarta Sans", "Noto Sans SC", sans-serif';
   const archetype = ARCHETYPES[record.archetypeId] || ARCHETYPES.creativity;
   const ageLabel = AGE_GROUP_LABELS[record.profile.ageGroup].title;
   const campLabel = CAMP_THEME_LABELS[record.profile.campTheme].title;
   const totalGain = record.overallScore - record.baselineOverall;
+
+  const latestSession = getCourseLogsNewestFirst(record.courseLogs)[0];
+  const title = latestSession
+    ? `最近课堂观察：${latestSession.courseTitle}`
+    : '初始素养评估总结与进阶建议';
+  const teachers = latestSession?.evaluations.map((evaluation) => evaluation.teacherName).join('、');
+  const noteBody = latestSession
+    ? latestSession.evaluations
+        .map((evaluation) => evaluation.comment && `${evaluation.teacherName}：${evaluation.comment}`)
+        .filter(Boolean)
+        .join('  ') || archetype.summary
+    : `${archetype.summary} 建议结合后续工坊实操与团队路演，持续记录八维成长变化。`;
+
+  const studentFont = `600 20px ${fontStack}`;
+  const titleFont = `800 22px ${fontStack}`;
+  const bodyFont = `500 20px ${fontStack}`;
+  ctx.font = studentFont;
+  const nameLines = wrapText(ctx, record.profile.studentName, textWidth - 4, 2);
+  ctx.font = titleFont;
+  const titleLines = wrapText(ctx, title, textWidth, 5);
+  ctx.font = bodyFont;
+  const teacherLines = teachers ? wrapText(ctx, `导师：${teachers}`, textWidth, 5) : [];
+  const noteLines = wrapText(ctx, noteBody, textWidth, 4);
+
+  const titleBaseline = 1560;
+  const titleLineHeight = 30;
+  const teacherLineHeight = 28;
+  const noteLineHeight = 34;
+  const teacherBaseline = titleBaseline + (titleLines.length - 1) * titleLineHeight + 34;
+  const noteBaseline = teacherBaseline + teacherLines.length * teacherLineHeight + 6;
+  const feedbackBottom = Math.max(1760, noteBaseline + (noteLines.length - 1) * noteLineHeight + 32);
+  const height = feedbackBottom + 100;
+  canvas.width = width;
+  canvas.height = height;
 
   // Warm sunlit studio background
   const bgGrad = ctx.createLinearGradient(0, 0, width, height);
@@ -79,8 +144,6 @@ export function exportReportPoster(record: AssessmentRecord): void {
   bgGrad.addColorStop(1, '#FFF7EB');
   ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, width, height);
-
-  const pad = 52;
 
   // Top Header Banner (Deep Cobalt-Slate Gradient)
   drawRoundedRect(ctx, pad, 46, width - pad * 2, 162, 24);
@@ -92,15 +155,12 @@ export function exportReportPoster(record: AssessmentRecord): void {
 
   ctx.fillStyle = '#FFFFFF';
   ctx.font = `800 34px ${fontStack}`;
-  ctx.fillText('问造社 Ask-8D™ · 少儿科创综合素养报告', pad + 34, 108);
+  ctx.fillText('问造社 Ask-8D™ · 少儿科创综合素养报告', pad + 34, 103);
 
-  ctx.fillStyle = '#93C5FD';
-  ctx.font = `600 20px ${fontStack}`;
-  ctx.fillText(
-    `档案号：${record.archiveCode}   |   ${record.profile.studentName}   |   ${ageLabel}   |   ${formatRecordDate(record.updatedAt)}`,
-    pad + 34,
-    158
-  );
+  ctx.fillStyle = '#BFDBFE';
+  ctx.font = studentFont;
+  drawLines(ctx, nameLines, pad + 34, 137, 24);
+  ctx.fillText(`${ageLabel} · ${formatRecordDate(record.updatedAt)}`, pad + 34, 187);
 
   // Archetype + Composite Score Card
   drawRoundedRect(ctx, pad, 236, width - pad * 2, 194, 22);
@@ -324,32 +384,21 @@ export function exportReportPoster(record: AssessmentRecord): void {
   });
 
   // Latest Class Feedback Card
-  drawRoundedRect(ctx, pad, 1514, width - pad * 2, 246, 22);
+  drawRoundedRect(ctx, pad, 1514, width - pad * 2, feedbackBottom - 1514, 22);
   ctx.fillStyle = '#F8FAFC';
   ctx.fill();
   ctx.lineWidth = 1.5;
   ctx.strokeStyle = '#E2E8F0';
   ctx.stroke();
 
-  const latestSession = record.courseLogs[record.courseLogs.length - 1];
-  const cardHeading = latestSession
-    ? `最近课堂观察：${latestSession.courseTitle}（${latestSession.evaluations.map((e) => e.teacherName).join('、')}）`
-    : '初始素养评估总结与进阶建议';
-
   ctx.fillStyle = '#0F172A';
-  ctx.font = `800 22px ${fontStack}`;
-  ctx.fillText(cardHeading, pad + 32, 1560);
-
-  const noteBody = latestSession
-    ? latestSession.evaluations
-        .map((ev) => (ev.comment ? `${ev.teacherName}：${ev.comment}` : ''))
-        .filter(Boolean)
-        .join('  ') || archetype.summary
-    : `${archetype.summary} 建议结合后续工坊实操与团队路演，持续记录八维成长变化。`;
+  ctx.font = titleFont;
+  drawLines(ctx, titleLines, pad + 32, titleBaseline, titleLineHeight);
 
   ctx.fillStyle = '#334155';
-  ctx.font = `500 20px ${fontStack}`;
-  wrapText(ctx, noteBody, pad + 32, 1604, width - pad * 2 - 64, 34, 4);
+  ctx.font = bodyFont;
+  drawLines(ctx, teacherLines, pad + 32, teacherBaseline, teacherLineHeight);
+  drawLines(ctx, noteLines, pad + 32, noteBaseline, noteLineHeight);
 
   // Footer
   ctx.fillStyle = '#64748B';
@@ -358,12 +407,6 @@ export function exportReportPoster(record: AssessmentRecord): void {
   ctx.fillText(
     '问造社 Ask & Innovation  |  Ask-8D™ 青少年科创素养发展模型（学术坐标映射 OECD 2030 · ISTE · NGSS）',
     width / 2,
-    1814
+    height - 46
   );
-  ctx.textAlign = 'left';
-
-  const link = document.createElement('a');
-  link.download = `${record.profile.studentName}-${record.archiveCode}-八维素养报告.png`;
-  link.href = canvas.toDataURL('image/png');
-  link.click();
 }

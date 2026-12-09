@@ -82,7 +82,7 @@ export const HeroView: React.FC<HeroViewProps> = ({
             </span>
             <span className="hero-meta-item">
               <ShieldCheck size={16} color="#059669" />
-              免注册 · 凭姓名与手机后 4 位专属查档
+              免注册 · 凭专属档案号查档
             </span>
           </div>
         </div>
