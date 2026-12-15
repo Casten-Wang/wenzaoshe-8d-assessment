@@ -43,9 +43,12 @@ export const HeroView: React.FC<HeroViewProps> = ({
           <div className="hero-companion-strip">
             <div className="hero-companion-frame">
               <img
-                src="/images/clay-maker-hero.jpg"
-                alt="问造社小小创客与3D打印模型"
+                src="/images/wenzaoshe-sticker.png"
+                alt="问造社品牌贴纸：问号与起飞的火箭"
                 className="hero-companion-img"
+                width={1254}
+                height={1254}
+                decoding="async"
               />
             </div>
             <div>

@@ -413,7 +413,7 @@ export const App: React.FC = () => {
             onClick={goHome}
             disabled={pendingAction !== null}
           >
-            <BrandMark size={38} />
+            <BrandMark size={46} />
             <span className="brand-text">
               <span className="brand-cn">问造社 · 少儿科创</span>
               <span className="brand-en">Ask-8D™ Innovation Lab</span>
